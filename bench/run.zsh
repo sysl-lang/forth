@@ -18,7 +18,7 @@ rounds=${ROUNDS:-5}
 scratch=$(mktemp -d)
 
 if [[ -z $FORTH ]]; then
-    sysl build $repo -o $scratch/forth > /dev/null 2>&1
+    sysl build $repo/examples/repl.sysl -o $scratch/forth > /dev/null 2>&1
     FORTH=$scratch/forth
 fi
 

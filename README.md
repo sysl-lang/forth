@@ -11,7 +11,7 @@ could not say one of those directly, the gap goes to sysl to be fixed rather tha
 
 ```
 $ forth
-forth 0.1.2 -- BYE or Ctrl-D to leave
+forth 0.1.3 -- BYE or Ctrl-D to leave
 : SQUARE  DUP * ;
  ok
 7 SQUARE .
@@ -26,11 +26,14 @@ forth 0.1.2 -- BYE or Ctrl-D to leave
 ## Usage
 
 ```
-sysl build .
+sysl build examples/repl.sysl -o forth
 ./forth                  at a terminal: the REPL
 ./forth file.fs ...      interpret each file in turn, then end
 ./forth < file.fs        interpret standard input to its end
 ```
+
+The program is `examples/repl.sysl`, which is not part of the library, so forth is a pure library to
+anything that depends on it. `sysl run examples/repl.sysl` runs it without building a file.
 
 `BYE` ends the program. A fault — an undefined word, a stack underflow or overflow, a division by
 zero, a full dictionary, any `THROW` nothing catches — is reported on a line of its own with the
@@ -169,20 +172,20 @@ other code as `uncaught exception 42`. `BYE` is the one thing `CATCH` lets throu
 
 ## How it is built
 
-Two modules and a program:
+Two modules and an example program:
 
 | | |
 |---|---|
 | `sh.sysl.forth` | the machine, the inner and outer interpreters, every word, and `ScriptConsole` — a console over text in memory. **`@no_alloc` and no capability**, so it builds for `thumb-freestanding-softfp` as it stands |
 | `sh.sysl.forth.host` | `HostConsole`: standard output, standard input as the keyboard, and the source either a file or standard input; and the REPL's evaluator, console and completion |
-| `main.sysl` | `forth` at a terminal, `forth file.fs` and `forth < file.fs` |
+| `examples/repl.sysl` | `forth` at a terminal, `forth file.fs` and `forth < file.fs` |
 
 **The `host` feature** (on by default, enabling the optional `repl` dependency) is the program, the
 host console and the REPL. A board firmware depends on the core alone, in its `sysl.hocon`:
 
 ```
 dependencies {
-  forth { git = "github.com/sysl-lang/forth", version = "0.1.2", default_features = false }
+  forth { git = "github.com/sysl-lang/forth", version = "0.1.3", default_features = false }
 }
 ```
 

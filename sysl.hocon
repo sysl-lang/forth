@@ -1,17 +1,17 @@
 // forth -- a Forth 2012 core, direct-threaded, written in sysl to find where sysl falls short.
 //
-// Two modules and a program:
+// Two modules and an example program:
 //
 // - `sh.sysl.forth` -- the machine, the inner and outer interpreters, every built-in word and a
 //   console over text in memory. It allocates nothing and declares no capability, so a board links
 //   it with a console of its own.
 // - `sh.sysl.forth.host` -- the console of a hosted program: standard input and output, and the REPL
 //   through `sysl-lang/repl`'s line editor.
-// - `main.sysl` -- `forth` at a terminal is the REPL; `forth file.fs` and `forth < file.fs` run source.
+// - `examples/repl.sysl` -- `forth` at a terminal is the REPL; `forth file.fs` and `forth < file.fs` run source.
 
 package {
   name    = "forth"
-  version = "0.1.2"
+  version = "0.1.3"
   sysl   = "0.10.0"
 }
 
