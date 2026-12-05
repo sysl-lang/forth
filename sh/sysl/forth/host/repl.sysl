@@ -56,7 +56,6 @@ impl Console for ReplConsole
     end accept
 
     refill(*self, into: []u8) -> isize = self.accept(into)
-end ReplConsole
 
 // The REPL's prompts: none for a new line, as is a Forth's way, `... ` while a definition is open,
 // and a banner.
