@@ -11,7 +11,7 @@
 
 package {
   name    = "forth"
-  version = "0.1.3"
+  version = "0.1.4"
   sysl   = "0.10.0"
 }
 
@@ -28,5 +28,5 @@ features {
 }
 
 dependencies {
-  repl { git = "github.com/sysl-lang/repl", version = "0.1.1", optional = true }
+  repl { git = "github.com/sysl-lang/repl", version = "0.1.2", optional = true }
 }

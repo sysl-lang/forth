@@ -185,7 +185,7 @@ host console and the REPL. A board firmware depends on the core alone, in its `s
 
 ```
 dependencies {
-  forth { git = "github.com/sysl-lang/forth", version = "0.1.3", default_features = false }
+  forth { git = "github.com/sysl-lang/forth", version = "0.1.4", default_features = false }
 }
 ```
 
