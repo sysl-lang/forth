@@ -46,5 +46,5 @@ main(args: []string)
                 if quit(&vm) then return
             Err(e) ->
                 flush()
-                print(s"forth: cannot read ${args[i]}: ${e}")
+                println(s"forth: cannot read ${args[i]}: ${e}")
                 exit(1)
