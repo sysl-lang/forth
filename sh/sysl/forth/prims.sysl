@@ -37,9 +37,11 @@ next(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
 thread_at(a: usize) -> *usize = ptr_cast(a)
 
 // Record a fault from inside a thread: put the registers back where sysl code reads them, and stop.
+// It stays out of line, so that a primitive's own code is its check and its work, packed together.
+@noinline
+@cold
 fault(vm: *Vm, sp: *isize, tos: isize, code: isize)
-    vm.sp = sp
-    vm.tos = tos
+    save(vm, sp, tos)
     fail(vm, code)
 
 // The faults a primitive can meet, each with a primitive's signature so that the check guarding it
@@ -58,12 +60,10 @@ divide_by_zero(vm: *Vm, ip: *usize, sp: *isize, tos: isize) = fault(vm, sp, tos,
 run(vm: *Vm, ip: *usize)
     val f: Code = ptr_cast(ip[0])
 
-    f(vm, &ip[1], vm.sp, vm.tos)
+    f(vm, &ip[1], saved_sp(vm), vm.tos)
 
-// The cell that ends a thread `run` started: keep the registers and return.
-p_halt(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
-    vm.sp = sp
-    vm.tos = tos
+// The cell that ends a thread `run` started: save the registers and return.
+p_halt(vm: *Vm, ip: *usize, sp: *isize, tos: isize) = save(vm, sp, tos)
 
 // Whether a word's code reads an operand from the thread — whether a reference to it is compiled as
 // two cells rather than one.
@@ -116,8 +116,7 @@ dodoes(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
 // A word written in sysl rather than as a primitive: the parser, the compiler, output, anything that
 // is not on a hot path. Its body holds the function, which works on the machine's saved registers.
 doslow(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
-    vm.sp = sp
-    vm.tos = tos
+    save(vm, sp, tos)
 
     val word: Native = ptr_cast(usize.wrap(cell_at(ip[0] + 2 * CELL)[0]))
 
@@ -125,7 +124,7 @@ doslow(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
 
     if vm.error != 0 then return
 
-    become next(vm, &ip[1], vm.sp, vm.tos)
+    become next(vm, &ip[1], saved_sp(vm), vm.tos)
 
 // ---------------------------------------------------------------------------------------------------
 // Threads, branches and loops.

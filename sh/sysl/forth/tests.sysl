@@ -63,6 +63,49 @@ inner_fault_returns()
     assert(depth_of(&vm) == 1, "the 7 is still there")
     assert(vm.tos == 7, "and it is the top")
 
+@test("the stack pointer a thread starts with and the depth it leaves are each other's inverse")
+inner_registers_round_trip()
+    start("".bytes)
+
+    for i in 0..<5
+        push(&vm, i * 10)
+
+    save(&vm, saved_sp(&vm), vm.tos)
+    assert(depth_of(&vm) == 5 && vm.tos == 40, "nothing moved")
+
+    save(&vm, &saved_sp(&vm)[-2], 20)
+    assert(depth_of(&vm) == 3 && pop(&vm) == 20 && pop(&vm) == 10 && pop(&vm) == 0, "two dropped")
+    assert(depth_of(&vm) == 0 && saved_sp(&vm) == vm.s0, "empty is the bottom")
+
+@test("a full stack is as deep by a word written in sysl as by a primitive, and nothing on it is lost")
+inner_full_stack()
+    start("".bytes)
+
+    while room(&vm, 1)
+        push(&vm, 7)
+
+    val full = depth_of(&vm)
+
+    assert(vm.error == E_OVERFLOW, "the push that did not fit")
+    start("".bytes)
+    evaluate(&vm, ": FILL-UP 0 BEGIN DUP 1+ AGAIN ; FILL-UP".bytes)
+    assert(vm.error == E_OVERFLOW && depth_of(&vm) == full, "the same depth")
+
+    vm.error = 0
+
+    while depth_of(&vm) > 1
+        val above = pop(&vm)
+
+        assert(vm.tos == above - 1 || depth_of(&vm) == full - 1, "in order")
+
+    assert(pop(&vm) == 0 && depth_of(&vm) == 0, "down to the first")
+
+@test("PICK and ROLL reach the item just below the top and the one at the bottom")
+inner_pick_and_roll()
+    assert(says("1 2 3 4 1 PICK . 3 PICK .", "3 1 "), "PICK")
+    assert(says("1 2 3 4 1 ROLL . . . .", "3 4 2 1 "), "1 ROLL is SWAP")
+    assert(says("1 2 3 4 3 ROLL . . . .", "1 4 3 2 "), "the bottom comes up")
+
 @test("colon definitions nest through docol and EXIT")
 inner_colon_nests()
     assert(only(": A 1 ; : B A A + ; : C B B * ; C") == 4, "(1+1)*(1+1)")

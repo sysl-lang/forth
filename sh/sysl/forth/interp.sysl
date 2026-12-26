@@ -493,7 +493,7 @@ recover(vm: *Vm)
         trim_substitutions(vm)
 
     if vm.error != E_QUIT
-        vm.sp = vm.s0
+        vm.depth = 0
         vm.tos = 0
         vm.fdepth = 0
 

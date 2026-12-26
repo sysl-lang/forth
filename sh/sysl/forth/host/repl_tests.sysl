@@ -2,7 +2,7 @@ module sh.sysl.forth.host
 @tests
 #if feature_host
 
-import sh.sysl.forth.{Vm, boot, depth_of, interpret_line}
+import sh.sysl.forth.{Console, ScriptConsole, Vm, boot, depth_of, interpret_line, script_console, written}
 import sh.sysl.repl.{Ended, editor, mock_terminal, no_hint, run_with}
 import sysl.text.split
 
@@ -21,9 +21,13 @@ struct Ran
 repl_of(keys: string) -> Ran
     con = keyboard_console()
 
-    boot(&vm, usize(&region[0]), region.len * sizeof(usize), &con)
+    repl_over(&con, keys)
 
-    val out: []u8 = [0; 65536]
+// The same, over a machine whose own console is `own`.
+repl_over(own: *Console, keys: string) -> Ran
+    boot(&vm, usize(&region[0]), region.len * sizeof(usize), own)
+
+    val out:[]u8 = [0; 65536]
     var t = mock_terminal(keys.bytes, out)
     var ed = editor([0; 256], [0; 256], [0; 1024], 16)
     var s = session(&vm)
@@ -33,7 +37,7 @@ repl_of(keys: string) -> Ran
                          (line, o) -> eval_line(&s, line, o))
 
     Ran(ended, t.text())
-end repl_of
+end repl_over
 
 // How many times `part` occurs in `text`.
 count(text: string, part: string) -> usize = split(text, part).len - 1
@@ -127,6 +131,26 @@ repl_bye()
     assert(r.ended == Ended.Quit, "Quit")
     assert(r.text.contains("\r\n1  ok\r\n"), r.text)
     assert(!r.text.contains("2  ok"), r.text)
+
+// The machine's own console, for the test that needs to read what reaches it.
+var home_out: [256]u8
+var home: ScriptConsole
+
+@test("the REPL lends the machine its console a line at a time, and every way a line ends gives it back")
+repl_console_is_lent()
+    // Done, a fault, a fault thrown from a word another word runs, More, and Quit.
+    val lines = ["1 .\r", "NOPE\r", ": T 77 THROW ; ' T EXECUTE\r", ": HALF 1\r", "BYE\r"]
+
+    for keys in lines
+        home = script_console("".bytes, "".bytes, home_out[..])
+
+        val r = repl_over(&home, keys)
+
+        assert(r.text.len > 0 && home.len == 0, "the line's output went to the terminal")
+
+        vm.state = 0
+        vm.con.send("home".bytes)
+        assert(written(&home) == "home".bytes, keys)
 
 @test("Ctrl-D on an empty line ends the loop, keeping nothing open")
 repl_ctrl_d()

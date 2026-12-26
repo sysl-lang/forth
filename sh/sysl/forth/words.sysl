@@ -519,7 +519,7 @@ w_pick(vm: *Vm)
 
     if u < 0 || !need(vm, u + 1) then return
 
-    push(vm, if u == 0 then vm.tos else vm.sp[0 - (u - 1)])
+    push(vm, if u == 0 then vm.tos else saved_sp(vm)[0 - (u - 1)])
 
 // `ROLL` ( xu xu-1 ... x0 u -- xu-1 ... x0 xu ).
 w_roll(vm: *Vm)
@@ -534,14 +534,15 @@ w_roll(vm: *Vm)
     if !need(vm, u + 1) then return
 
     // The items below the top, as an array whose last element is the second item.
-    val x = vm.sp[0 - (u - 1)]
+    val sp = saved_sp(vm)
+    val x = sp[0 - (u - 1)]
     var k = 0 - (u - 1)
 
     while k < 0
-        vm.sp[k] = vm.sp[k + 1]
+        sp[k] = sp[k + 1]
         k += 1
 
-    vm.sp[0] = vm.tos
+    sp[0] = vm.tos
     vm.tos = x
 
 // `ABORT` is `-1 THROW`.

@@ -251,6 +251,8 @@ definition of the same name. `immediate = true` makes it `IMMEDIATE`.
   memory.
 - **A fault** is `throw(vm, code)` and a return: the nearest `CATCH` answers the code, or the outer
   interpreter reports it, exactly as for `THROW`.
+- **A word keeps nothing it reads through the machine.** The REPL lends the machine a console for one
+  line at a time, so the compiler refuses a word that stores `vm.con` somewhere that outlives the call.
 - **The capacity is the dictionary.** A native word costs a header and one cell of it. `define_native`
   answers 0, or the code `THROW` would use for a refusal — -8 when the dictionary is full, -16 for an
   empty name, -19 for one over 31 bytes — and leaves neither a header nor a fault behind.
@@ -262,11 +264,11 @@ definition of the same name. `immediate = true` makes it `IMMEDIATE`.
 
 **Direct threading through guaranteed tail calls.** A thread is a run of cells, each the address of a
 primitive, and every primitive has one signature — the machine, the instruction pointer, the data
-stack pointer and the top of the stack. A primitive that stops writes the stack pointer back into
-the machine, so the type marks it `@keeps`:
+stack pointer and the top of the stack. A primitive that stops saves the stack's depth in the
+machine, not the pointer, so it keeps nothing it was handed:
 
 ```sysl
-type Code = *extern(*Vm, *usize, @keeps *isize, isize) -> unit
+type Code = *extern(*Vm, *usize, *isize, isize) -> unit
 
 @inline
 next(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
@@ -289,12 +291,12 @@ stack pointer and top of stack stay in registers the whole way. On AArch64, at `
 ldr  x8, [x0, #0x18]     ; the stack's base
 sub  x8, x2, x8
 cmp  x8, #0xf            ; two items?
-b.gt 1f
-...                      ; the underflow path: save the registers, record -4, ret
-1: ldr  x8, [x2], #-0x8  ; second item, and pop
-   ldr  x4, [x1], #0x8   ; NEXT: load the next cell, step ip
-   add  x3, x8, x3
-   br   x4               ; NEXT: jump
+b.le 1f
+ldr  x8, [x2], #-0x8     ; second item, and pop
+ldr  x4, [x1], #0x8      ; NEXT: load the next cell, step ip
+add  x3, x8, x3
+br   x4                  ; NEXT: jump
+1: ...                   ; the underflow path: -4 to `fault`, which saves the registers and returns
 ```
 
 so **`NEXT` is two instructions, `ldr x4, [x1], #8` and `br x4`**, with no call, no return and no
@@ -319,7 +321,7 @@ saves `r7` and `lr` around the jump, so a Cortex-M `NEXT` costs a push and a pop
 
 ## Tests
 
-`sysl test .` runs 134 tests (120 with `--no-default-features`, which leaves out the host module's):
+`sysl test .` runs 139 tests (124 with `--no-default-features`, which leaves out the host module's):
 
 - **The Hayes Core tests: 638 of 638 pass.** `tests/tester.fr` and `tests/core.fr` are John Hayes's
   files from [gerryjackson/forth2012-test-suite](https://github.com/gerryjackson/forth2012-test-suite)

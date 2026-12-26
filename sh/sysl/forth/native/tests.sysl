@@ -2,7 +2,7 @@ module sh.sysl.forth.native
 @no_alloc
 @tests
 
-import sh.sysl.forth.{Vm, ScriptConsole, boot, script_console, written, quit, evaluate, find, depth_of}
+import sh.sysl.forth.{Vm, ScriptConsole, boot, script_console, written, quit, evaluate, find, depth_of, execute}
 import sh.sysl.forth.{define_native, need, pop, push, pop_addr, cell_at, throw}
 import sh.sysl.forth.{CELL, E_DICTFULL, E_NAMELEN, E_ZERONAME}
 
@@ -55,10 +55,21 @@ grow(vm: *Vm) = throw(vm, define_native(vm, "SQ", &square))
 
 grow_bad(vm: *Vm) = throw(vm, define_native(vm, "A-NAME-THAT-IS-FAR-TOO-LONG-FOR-A-HEADER", &square))
 
+// `TWICE` ( i*x xt -- j*x ) runs a word two times, each in a thread of its own inside this one.
+twice(vm: *Vm)
+    if !need(vm, 1) then return
+
+    val xt = pop_addr(vm)
+
+    execute(vm, xt)
+
+    if vm.error == 0 then execute(vm, xt)
+
 // A machine with the native words defined, reading `text`.
 start(text: string)
     con = script_console(text.bytes, "".bytes, out[..])
     boot(&vm, usize(&region[0]), region.len * CELL, &con)
+    assert(define_native(&vm, "TWICE", &twice) == 0, "TWICE")
     assert(define_native(&vm, "SQ", &square) == 0, "SQ")
     assert(define_native(&vm, "NOW", &now, immediate = true) == 0, "NOW")
     assert(define_native(&vm, "BOOM", &boom) == 0, "BOOM")
@@ -118,6 +129,15 @@ native_memory()
     assert(says("VARIABLE V 42 V POKE V @ .", "42 "), "POKE then @")
     assert(says("VARIABLE V -7 V ! V PEEK .", "-7 "), "! then PEEK")
     assert(says("CREATE A 1 , 2 , 3 , A CELL+ PEEK .", "2 "), "a cell of an array")
+
+@test("a native word runs other words, which leave the stack deeper, shallower or faulted")
+native_runs_words()
+    assert(says("5 ' DUP TWICE . . . DEPTH .", "5 5 5 0 "), "a primitive, two items deeper")
+    assert(says("1 2 3 ' DROP TWICE . DEPTH .", "1 0 "), "two items shallower")
+    assert(says(": INC 1+ ; : T ['] INC TWICE 10 * ; 3 T .", "50 "), "a colon word, from a thread")
+    assert(says("2 ' SQ TWICE .", "16 "), "another native word")
+    assert(says("7 ' DROP TWICE\n9 .", "stack underflow\n9 "), "the second run underflows")
+    assert(says("7 ' DROP ' TWICE CATCH . DEPTH .", "-4 2 "), "caught, at the depth it began with")
 
 @test("a native word is redefined by another, and by Forth, and old definitions keep the old one")
 native_redefined()

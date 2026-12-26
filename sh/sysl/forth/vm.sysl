@@ -38,13 +38,14 @@ trait Console
 
 // Every primitive has this signature, so that each can end by replacing its own frame with the next
 // one's: the machine, the instruction pointer, the data stack pointer and the top of the data stack.
-// A primitive that stops writes the stack pointer back into the machine, so the type says it keeps
-// it; one that runs a word written in sysl hands that word the machine, which may keep what it reads
-// there, so the type lets that out too.
-type Code = *extern(@lets_out *Vm, *usize, @keeps *isize, isize) -> unit
+//
+// A primitive keeps none of them: one that stops leaves the machine the stack's depth, a number, and
+// never the pointer. So a caller may lend the machine something for one run, as a REPL lends it a
+// console, and have it back when the run ends.
+type Code = *extern(*Vm, *usize, *isize, isize) -> unit
 
-// A primitive's address, for a thread or a code cell. The address is taken at `Code`, so that it
-// carries what the type says each primitive may keep.
+// A primitive's address, for a thread or a code cell. The address is taken at `Code`, so that a
+// function of another shape, or one that keeps what it is handed, is refused here.
 code_address(c: Code) -> usize = usize(c)
 
 // The bytes in a cell.
@@ -93,9 +94,10 @@ const E_SUBSTITUTE: isize = -78
 const E_BYE: isize = 1
 
 struct Vm
-    // The data stack pointer and top of stack, kept here while sysl code runs and in registers while
-    // a thread does.
-    sp: *isize
+    // How many items are on the data stack, and the top one, kept here while sysl code runs. While a
+    // thread does, the stack pointer and the top are in registers: `saved_sp` makes the pointer from
+    // the depth, and `save` the depth from the pointer.
+    depth: isize
     tos: isize
 
     // The return stack pointer: the address of the top item.
@@ -219,7 +221,17 @@ aligned(a: usize) -> usize = (a + CELL - 1) & ~(CELL - 1)
 
 // How many items are on the data stack.
 @inline
-depth_of(vm: *Vm) -> isize = vm.sp - vm.s0
+depth_of(vm: *Vm) -> isize = vm.depth
+
+// The data stack pointer a thread starts with: the address of the item below the top.
+@inline
+saved_sp(vm: *Vm) -> *isize = &vm.s0[vm.depth]
+
+// Put a thread's data stack registers back where sysl code reads them.
+@inline
+save(vm: *Vm, sp: *isize, tos: isize)
+    vm.depth = sp - vm.s0
+    vm.tos = tos
 
 // Record a fault. The first one sticks: a fault while unwinding from another is not the news.
 fail(vm: *Vm, code: isize)
@@ -236,7 +248,7 @@ need(vm: *Vm, n: isize) -> bool
     false
 
 room(vm: *Vm, n: isize) -> bool
-    if vm.slim - vm.sp >= n then return true
+    if vm.slim - saved_sp(vm) >= n then return true
 
     fail(vm, E_OVERFLOW)
     false
@@ -244,16 +256,16 @@ room(vm: *Vm, n: isize) -> bool
 push(vm: *Vm, x: isize)
     if !room(vm, 1) then return
 
-    vm.sp = &vm.sp[1]
-    vm.sp[0] = vm.tos
+    vm.depth += 1
+    vm.s0[vm.depth] = vm.tos
     vm.tos = x
 
 // Pop with no check: the caller asked `need` first.
 pop(vm: *Vm) -> isize
     val x = vm.tos
 
-    vm.tos = vm.sp[0]
-    vm.sp = &vm.sp[-1]
+    vm.tos = vm.s0[vm.depth]
+    vm.depth -= 1
     x
 
 // The bits in a cell, which is how far a double cell's high half is shifted.
@@ -300,12 +312,12 @@ pop_d(vm: *Vm) -> DCell
 set_depth(vm: *Vm, d: isize)
     if d == depth_of(vm) then return
 
-    vm.sp = &vm.s0[d]
+    vm.depth = d
     vm.tos = vm.s0[d + 1]
 
 // Empty both stacks.
 reset_stacks(vm: *Vm)
-    vm.sp = vm.s0
+    vm.depth = 0
     vm.tos = 0
     vm.rp = vm.r0
     vm.fdepth = 0
