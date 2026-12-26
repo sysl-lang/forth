@@ -436,12 +436,6 @@ w_align(vm: *Vm) = align_here(vm)
 w_aligned(vm: *Vm)
     if need(vm, 1) then push(vm, isize.wrap(aligned(usize.wrap(pop(vm)))))
 
-w_cells(vm: *Vm)
-    if need(vm, 1) then push(vm, pop(vm) *% isize(CELL))
-
-w_cellplus(vm: *Vm)
-    if need(vm, 1) then push(vm, pop(vm) +% isize(CELL))
-
 // A character is a byte, so `CHARS` changes nothing.
 w_chars(vm: *Vm)
     need(vm, 1)

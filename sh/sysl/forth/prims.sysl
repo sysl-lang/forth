@@ -589,6 +589,17 @@ p_2slash(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
 
     become next(vm, ip, sp, tos >> 1)
 
+// `CELLS` and `CELL+` are in every loop over an array of cells, so they are primitives.
+p_cells(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
+    if sp - vm.s0 < 1 then become underflow(vm, ip, sp, tos)
+
+    become next(vm, ip, sp, tos *% isize(CELL))
+
+p_cellplus(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
+    if sp - vm.s0 < 1 then become underflow(vm, ip, sp, tos)
+
+    become next(vm, ip, sp, tos +% isize(CELL))
+
 p_0eq(vm: *Vm, ip: *usize, sp: *isize, tos: isize)
     if sp - vm.s0 < 1 then become underflow(vm, ip, sp, tos)
 

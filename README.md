@@ -11,7 +11,7 @@ could not say one of those directly, the gap goes to sysl to be fixed rather tha
 
 ```
 $ forth
-forth 0.1.3 -- BYE or Ctrl-D to leave
+forth 0.2.0 -- BYE or Ctrl-D to leave
 : SQUARE  DUP * ;
  ok
 7 SQUARE .
@@ -185,7 +185,7 @@ host console and the REPL. A board firmware depends on the core alone, in its `s
 
 ```
 dependencies {
-  forth { git = "github.com/sysl-lang/forth", version = "0.1.4", default_features = false }
+  forth { git = "github.com/sysl-lang/forth", version = "0.2.0", default_features = false }
 }
 ```
 
